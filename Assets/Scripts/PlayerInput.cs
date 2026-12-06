@@ -13,11 +13,13 @@ public class PlayerInput : MonoBehaviour
     [SerializeField] private MazeGenerator mazeGenerator;
 
     private Controls controls;
+    private InputAction placeDecoy;
     private Vector2Int currentCell;
 
     private void Awake()
     {
         controls = new Controls();
+        placeDecoy = controls.Player.Get().AddAction("PlaceDecoy", InputActionType.Button, "<Keyboard>/space");
     }
 
     private void Start()
@@ -45,12 +47,14 @@ public class PlayerInput : MonoBehaviour
     private void OnEnable()
     {
         controls.Player.Move.performed += OnMove;
+        placeDecoy.performed += OnPlaceDecoy;
         controls.Player.Enable();
     }
 
     private void OnDisable()
     {
         controls.Player.Move.performed -= OnMove;
+        placeDecoy.performed -= OnPlaceDecoy;
         controls.Player.Disable();
     }
 
@@ -82,8 +86,9 @@ public class PlayerInput : MonoBehaviour
 
         Vector2Int nextCell = currentCell + direction;
 
-        // Prevent movement into walls or outside the grid.
-        if (!mazeGenerator.IsWalkable(nextCell))
+        // Keep the player out of walls and the locked exit.
+        if (!mazeGenerator.IsWalkable(nextCell) ||
+            (nextCell == mazeGenerator.ExitCell && !mazeGenerator.IsExitOpen))
             return;
 
         // Update the grid position.
@@ -91,6 +96,14 @@ public class PlayerInput : MonoBehaviour
 
         // Move instantly to the exact tile center.
         transform.position = mazeGenerator.CellToWorld(currentCell);
+        mazeGenerator.CollectAt(currentCell);
         PlayerMoved?.Invoke(currentCell, direction);
+        mazeGenerator.AdvanceDecoys();
+    }
+
+    private void OnPlaceDecoy(InputAction.CallbackContext context)
+    {
+        if (mazeGenerator != null && mazeGenerator.IsGenerated)
+            mazeGenerator.TryPlaceDecoy(currentCell);
     }
 }

@@ -1,4 +1,5 @@
 using UnityEngine;
+using TMPro;
 
 public class PlayerGameState : MonoBehaviour
 {
@@ -7,6 +8,7 @@ public class PlayerGameState : MonoBehaviour
     [SerializeField] private GameObject winText;
     [SerializeField] private GameObject loseText;
     [SerializeField] private GameObject endButton;
+    [SerializeField] private TMP_Text collectibleText;
 
     private GameObject player;
     private bool gameEnded;
@@ -16,6 +18,8 @@ public class PlayerGameState : MonoBehaviour
         winText.SetActive(false);
         loseText.SetActive(false);
         endButton.SetActive(false);
+        if (collectibleText == null)
+            Debug.LogWarning("PlayerGameState: No collectible progress text is assigned.", this);
     }
 
     private void Update()
@@ -23,13 +27,24 @@ public class PlayerGameState : MonoBehaviour
         if (gameEnded || maze == null || !maze.IsGenerated)
             return;
 
+        if (collectibleText != null)
+        {
+            collectibleText.text = maze.CollectiblesPlaced
+                ? $"Collectibles: {maze.CollectibleTotal - maze.CollectiblesRemaining}/{maze.CollectibleTotal} - " +
+                  (maze.IsExitOpen ? "Exit open!" : "Exit locked")
+                : "Collectibles unavailable";
+            collectibleText.text += maze.DecoysAvailable
+                ? $"\nDecoys: {maze.DecoysRemaining}"
+                : "\nDecoys unavailable";
+        }
+
         if (player == null)
         {
             FindPlayer();
             return;
         }
 
-        if (maze.WorldToCell(player.transform.position) == maze.ExitCell)
+        if (maze.IsExitOpen && maze.WorldToCell(player.transform.position) == maze.ExitCell)
         {
             winText.SetActive(true);
             EndGame();

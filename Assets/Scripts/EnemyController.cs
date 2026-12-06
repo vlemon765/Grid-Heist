@@ -7,6 +7,7 @@ public class EnemyController : MonoBehaviour
     private const int LookAhead = 3;
     private const int MaxFlankingDetour = 8;
     private const int MaxChaserInterceptionDetour = 2;
+    private const float DecoyDetectionDistance = 3f;
     private static readonly List<EnemyController> cops = new List<EnemyController>();
 
     private MazeGenerator maze;
@@ -59,9 +60,7 @@ public class EnemyController : MonoBehaviour
     // The closest cop gives chase; the others try to cut the player off.
     private static void MoveCops(Vector2Int playerCell, Vector2Int direction)
     {
-        EnemyController chaser = null;
-        int shortestPath = int.MaxValue;
-
+        bool hasDecoys = false;
         foreach (EnemyController cop in cops)
         {
             if (!cop.ready)
@@ -73,6 +72,39 @@ public class EnemyController : MonoBehaviour
                 cop.gameState.HandleContact(cop.gameObject);
                 return;
             }
+
+            hasDecoys |= cop.maze.HasActiveDecoys;
+        }
+
+        if (hasDecoys)
+        {
+            foreach (EnemyController cop in cops)
+            {
+                if (!cop.ready)
+                    continue;
+
+                if (Vector3.Distance(cop.maze.CellToWorld(cop.currentCell), cop.maze.CellToWorld(playerCell)) <= DecoyDetectionDistance)
+                {
+                    if (cop.MoveToward(playerCell))
+                        return;
+                }
+                else if (cop.maze.TryGetClosestDecoy(cop.currentCell, out Vector2Int decoyCell))
+                {
+                    if (cop.MoveTowardTarget(decoyCell, playerCell))
+                        return;
+                }
+                else if (cop.MoveToward(playerCell))
+                    return;
+            }
+            return;
+        }
+
+        EnemyController chaser = null;
+        int shortestPath = int.MaxValue;
+        foreach (EnemyController cop in cops)
+        {
+            if (!cop.ready)
+                continue;
 
             List<Vector2> path = cop.pathfinding.FindPath(cop.currentCell, playerCell);
             if (path.Count > 0 && path.Count < shortestPath)
@@ -106,6 +138,9 @@ public class EnemyController : MonoBehaviour
     private HashSet<Vector2Int> OccupiedCells()
     {
         HashSet<Vector2Int> occupied = new HashSet<Vector2Int>();
+        if (!maze.IsExitOpen)
+            occupied.Add(maze.ExitCell);
+
         foreach (EnemyController cop in cops)
         {
             if (cop != this && cop.ready && cop.maze == maze)
@@ -299,11 +334,16 @@ public class EnemyController : MonoBehaviour
     // Try going around other cops. If that's not possible, follow behind them.
     private bool MoveToward(Vector2Int playerCell)
     {
+        return MoveTowardTarget(playerCell, playerCell);
+    }
+
+    private bool MoveTowardTarget(Vector2Int targetCell, Vector2Int playerCell)
+    {
         HashSet<Vector2Int> blocked = OccupiedCells();
-        List<Vector2> path = pathfinding.FindPath(currentCell, playerCell, blocked);
+        List<Vector2> path = pathfinding.FindPath(currentCell, targetCell, blocked);
         if (path.Count == 0)
         {
-            path = pathfinding.FindPath(currentCell, playerCell);
+            path = pathfinding.FindPath(currentCell, targetCell);
             if (path.Count > 0 && blocked.Contains(maze.WorldToCell(path[0])))
                 return false;
         }
