@@ -308,7 +308,7 @@ MonoBehaviour:
   collectiblePrefab: {fileID: 5546840868117578776, guid: 4d8306058684108498abbeb1462b3def, type: 3}
   decoyPrefab: {fileID: 1065951980589044809, guid: 37be02f0c17ec4943b1a0993f6ab5214, type: 3}
   decoyLimit: 2
-  decoyLifetime: 3
+  decoyLifetime: 5
 --- !u!4 &212686008
 Transform:
   m_ObjectHideFlags: 0
@@ -461,6 +461,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 954fd01289e465440bbb29deb049cc97, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayGame
+  playMode: 0
 --- !u!114 &422631418
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -947,7 +948,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 16, y: -16}
+  m_AnchoredPosition: {x: 16, y: 0}
   m_SizeDelta: {x: 400, y: 64}
   m_Pivot: {x: 0, y: 1}
 --- !u!114 &1500000002
@@ -960,7 +961,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: f4688fdb7df04437aeb418b961361dc5, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshProUGUI
   m_Material: {fileID: 0}
   m_Color: {r: 1, g: 1, b: 1, a: 1}

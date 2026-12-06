@@ -7,7 +7,6 @@ public class EnemyController : MonoBehaviour
     private const int LookAhead = 3;
     private const int MaxFlankingDetour = 8;
     private const int MaxChaserInterceptionDetour = 2;
-    private const float DecoyDetectionDistance = 3f;
     private static readonly List<EnemyController> cops = new List<EnemyController>();
 
     private MazeGenerator maze;
@@ -83,12 +82,7 @@ public class EnemyController : MonoBehaviour
                 if (!cop.ready)
                     continue;
 
-                if (Vector3.Distance(cop.maze.CellToWorld(cop.currentCell), cop.maze.CellToWorld(playerCell)) <= DecoyDetectionDistance)
-                {
-                    if (cop.MoveToward(playerCell))
-                        return;
-                }
-                else if (cop.maze.TryGetClosestDecoy(cop.currentCell, out Vector2Int decoyCell))
+                if (cop.maze.TryGetClosestDecoy(cop.currentCell, out Vector2Int decoyCell))
                 {
                     if (cop.MoveTowardTarget(decoyCell, playerCell))
                         return;

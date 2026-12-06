@@ -161,6 +161,13 @@ public class MazeGenerator : MonoBehaviour
     {
         generatedWidth = Mathf.Max(5, gridWidth | 1);
         generatedHeight = Mathf.Max(5, gridHeight | 1);
+        bool difficultySelected = Application.isPlaying && PlayGame.SelectedCopCount.HasValue;
+        int selectedCopCount = difficultySelected ? PlayGame.SelectedCopCount.Value : copCount;
+        if (difficultySelected && copPrefab == null)
+        {
+            Debug.LogError("MazeGenerator: Assign a cop prefab to use the selected difficulty.", this);
+            return;
+        }
 
         // A seed of 0 means "surprise me", so we build one from the clock.
         generatedSeed = randomSeed == 0
@@ -168,14 +175,34 @@ public class MazeGenerator : MonoBehaviour
             : randomSeed;
 
         random = new System.Random(generatedSeed);
-        walkableGrid = new bool[generatedWidth, generatedHeight];
+        const int maxDifficultyAttempts = 50;
+        bool suitableLayout = false;
+        for (int attempt = 0; attempt < (difficultySelected ? maxDifficultyAttempts : 1); attempt++)
+        {
+            walkableGrid = new bool[generatedWidth, generatedHeight];
 
-        // Order matters here: first a solid maze, then extras layered on top of it.
-        CarveConnectedMaze();
-        OpenExtraConnections();
-        WidenStraightCorridors();
-        CarveRooms();
-        ChooseExitAndPlayerSpawn();
+            // Order matters here: first a solid maze, then extras layered on top of it.
+            CarveConnectedMaze();
+            OpenExtraConnections();
+            WidenStraightCorridors();
+            CarveRooms();
+            ChooseExitAndPlayerSpawn();
+
+            if (!difficultySelected ||
+                GetSafeCopSpawnCells(new HashSet<Vector2Int> { generatedPlayerSpawnCell, generatedExitCell }).Count >= selectedCopCount)
+            {
+                suitableLayout = true;
+                break;
+            }
+        }
+
+        if (!suitableLayout)
+        {
+            walkableGrid = null;
+            Debug.LogError($"MazeGenerator: Could not generate a safe maze for {selectedCopCount} cops after {maxDifficultyAttempts} attempts.", this);
+            return;
+        }
+
         ValidateGeneratedLayout();
 
         // Only now do we touch the scene.
@@ -194,7 +221,7 @@ public class MazeGenerator : MonoBehaviour
             generatedPlayerSpawnCell,
             generatedExitCell
         };
-        PlaceCops(occupiedCells);
+        PlaceCops(occupiedCells, selectedCopCount);
         PlaceCollectibles(occupiedCells);
 
         if (fitCameraToMaze)
@@ -615,7 +642,7 @@ public class MazeGenerator : MonoBehaviour
         }
     }
 
-    private void PlaceCops(HashSet<Vector2Int> occupiedCells)
+    private void PlaceCops(HashSet<Vector2Int> occupiedCells, int desiredCopCount)
     {
         foreach (GameObject oldCop in GameObject.FindGameObjectsWithTag("Cop"))
         {
@@ -625,14 +652,14 @@ public class MazeGenerator : MonoBehaviour
                 DestroyImmediate(oldCop);
         }
 
-        if (copPrefab == null || copCount <= 0)
+        if (copPrefab == null || desiredCopCount <= 0)
             return;
 
         List<Vector2Int> candidates = GetSafeCopSpawnCells(occupiedCells);
         Shuffle(candidates);
-        int spawnCount = Mathf.Min(copCount, candidates.Count);
-        if (spawnCount < copCount)
-            Debug.LogWarning($"MazeGenerator: Only {spawnCount} of {copCount} cops can be placed without trapping the player at the start.", this);
+        int spawnCount = Mathf.Min(desiredCopCount, candidates.Count);
+        if (spawnCount < desiredCopCount)
+            Debug.LogWarning($"MazeGenerator: Only {spawnCount} of {desiredCopCount} cops can be placed without trapping the player at the start.", this);
 
         for (int i = 0; i < spawnCount; i++)
         {
