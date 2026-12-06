@@ -57,6 +57,10 @@ public class MazeGenerator : MonoBehaviour
     [Tooltip("Prefab to spawn as the player.")]
     [SerializeField] private GameObject playerPrefab;
 
+    [Header("Cops")]
+    [SerializeField] private GameObject copPrefab;
+    [SerializeField, Min(0)] private int copCount = 2;
+
     // Results of the most recent generation.
     private int generatedSeed;
     private Vector2Int generatedPlayerSpawnCell;
@@ -145,6 +149,7 @@ public class MazeGenerator : MonoBehaviour
         // Only now do we touch the scene.
         BuildVisuals();
         PlacePlayer();
+        PlaceCops();
 
         if (fitCameraToMaze)
         {
@@ -484,7 +489,7 @@ public class MazeGenerator : MonoBehaviour
 
     // Breadth-first search outward from start. Returns the number of steps to each
     // cell, or -1 for cells that are walls or can't be reached.
-    private int[,] GetDistancesFrom(Vector2Int start)
+    public int[,] GetDistancesFrom(Vector2Int start, ISet<Vector2Int> blockedCells = null)
     {
         int[,] distances = new int[generatedWidth, generatedHeight];
 
@@ -494,6 +499,12 @@ public class MazeGenerator : MonoBehaviour
             {
                 distances[x, y] = -1;
             }
+        }
+
+        if (!IsWalkable(start) || (blockedCells != null && blockedCells.Contains(start)))
+        {
+            Debug.LogWarning("MazeGenerator: Cannot calculate distances from a blocked cell.", this);
+            return distances;
         }
 
         Queue<Vector2Int> queue = new Queue<Vector2Int>();
@@ -510,7 +521,8 @@ public class MazeGenerator : MonoBehaviour
                 Vector2Int next = current + direction;
 
                 // Skip walls and cells we've already measured.
-                if (!IsWalkable(next) || distances[next.x, next.y] >= 0)
+                if (!IsWalkable(next) || distances[next.x, next.y] >= 0 ||
+                    (blockedCells != null && blockedCells.Contains(next)))
                 {
                     continue;
                 }
@@ -549,6 +561,60 @@ public class MazeGenerator : MonoBehaviour
 
         spawnedPlayer = Instantiate(playerPrefab, spawnPosition, Quaternion.identity);
         spawnedPlayer.name = "Player";
+
+        if (spawnedPlayer.GetComponent<CircleCollider2D>() == null)
+        {
+            CircleCollider2D collider = spawnedPlayer.AddComponent<CircleCollider2D>();
+            collider.radius = Mathf.Min(tileSize * 0.35f, 0.35f);
+        }
+    }
+
+    private void PlaceCops()
+    {
+        foreach (GameObject oldCop in GameObject.FindGameObjectsWithTag("Cop"))
+        {
+            if (Application.isPlaying)
+                Destroy(oldCop);
+            else
+                DestroyImmediate(oldCop);
+        }
+
+        if (copPrefab == null || copCount <= 0)
+            return;
+
+        HashSet<Vector2Int> excludedCells = new HashSet<Vector2Int>
+        {
+            generatedPlayerSpawnCell,
+            generatedExitCell
+        };
+
+        for (int i = 0; i < copCount; i++)
+        {
+            if (!TryGetRandomWalkableCell(excludedCells, out Vector2Int copCell))
+                break;
+
+            excludedCells.Add(copCell);
+
+            GameObject cop = Instantiate(copPrefab, CellToWorld(copCell), Quaternion.identity);
+            cop.name = "Cop " + (i + 1);
+
+            if (cop.GetComponent<EnemyController>() == null)
+                cop.AddComponent<EnemyController>();
+
+            if (cop.GetComponent<Rigidbody2D>() == null)
+            {
+                Rigidbody2D body = cop.AddComponent<Rigidbody2D>();
+                body.bodyType = RigidbodyType2D.Kinematic;
+                body.gravityScale = 0f;
+            }
+
+            if (cop.GetComponent<CircleCollider2D>() == null)
+            {
+                CircleCollider2D collider = cop.AddComponent<CircleCollider2D>();
+                collider.isTrigger = true;
+                collider.radius = Mathf.Min(tileSize * 0.35f, 0.35f);
+            }
+        }
     }
 
     // True only for a floor cell that is inside the grid.

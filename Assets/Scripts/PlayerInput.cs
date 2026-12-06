@@ -1,9 +1,11 @@
 
 using UnityEngine;
 using UnityEngine.InputSystem;
+using System;
 
 public class PlayerInput : MonoBehaviour
 {
+    public static event Action<Vector2Int, Vector2Int> PlayerMoved;
     [Header("Movement")]
     [SerializeField] private float tileSize = 1f;
 
@@ -75,6 +77,9 @@ public class PlayerInput : MonoBehaviour
             Mathf.RoundToInt(input.y)
         );
 
+        if (direction == Vector2Int.zero)
+            return;
+
         Vector2Int nextCell = currentCell + direction;
 
         // Prevent movement into walls or outside the grid.
@@ -86,5 +91,6 @@ public class PlayerInput : MonoBehaviour
 
         // Move instantly to the exact tile center.
         transform.position = mazeGenerator.CellToWorld(currentCell);
+        PlayerMoved?.Invoke(currentCell, direction);
     }
 }

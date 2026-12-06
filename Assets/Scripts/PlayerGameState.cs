@@ -52,6 +52,15 @@ public class PlayerGameState : MonoBehaviour
     {
         if (!gameEnded && other.CompareTag(copTag))
         {
+            if (player == null)
+                FindPlayer();
+
+            if (player == null)
+            {
+                Debug.LogError("PlayerGameState: Cannot end the game without a player.", this);
+                return;
+            }
+
             loseText.SetActive(true);
             EndGame();
         }
