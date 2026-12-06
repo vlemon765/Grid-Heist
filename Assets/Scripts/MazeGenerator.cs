@@ -128,6 +128,14 @@ public class MazeGenerator : MonoBehaviour
     public int DecoysRemaining => decoysRemaining;
     public bool DecoysAvailable => decoyPrefab != null;
     public bool HasActiveDecoys => decoys.Count > 0;
+    public int DecoyLifetime => decoyLifetime;
+    public double GenerationStartedAt { get; private set; }
+    public Vector2Int[] GetCollectibleCells()
+    {
+        Vector2Int[] cells = new Vector2Int[collectibles.Count];
+        collectibles.Keys.CopyTo(cells, 0);
+        return cells;
+    }
 
     private void Start()
     {
@@ -159,6 +167,17 @@ public class MazeGenerator : MonoBehaviour
     [ContextMenu("Generate Maze")]
     public void GenerateMaze()
     {
+        GenerateMaze(randomSeed);
+    }
+
+    public void RegenerateForSolver()
+    {
+        GenerateMaze(0);
+    }
+
+    private void GenerateMaze(int seed)
+    {
+        GenerationStartedAt = Time.realtimeSinceStartupAsDouble;
         generatedWidth = Mathf.Max(5, gridWidth | 1);
         generatedHeight = Mathf.Max(5, gridHeight | 1);
         bool difficultySelected = Application.isPlaying && PlayGame.SelectedCopCount.HasValue;
@@ -170,9 +189,9 @@ public class MazeGenerator : MonoBehaviour
         }
 
         // A seed of 0 means "surprise me", so we build one from the clock.
-        generatedSeed = randomSeed == 0
+        generatedSeed = seed == 0
             ? unchecked(Environment.TickCount ^ GetInstanceID())
-            : randomSeed;
+            : seed;
 
         random = new System.Random(generatedSeed);
         const int maxDifficultyAttempts = 50;
@@ -622,6 +641,7 @@ public class MazeGenerator : MonoBehaviour
         // Get rid of the old player first when regenerating.
         if (spawnedPlayer != null)
         {
+            spawnedPlayer.SetActive(false);
             if (Application.isPlaying)
             {
                 Destroy(spawnedPlayer);
@@ -646,6 +666,7 @@ public class MazeGenerator : MonoBehaviour
     {
         foreach (GameObject oldCop in GameObject.FindGameObjectsWithTag("Cop"))
         {
+            oldCop.SetActive(false);
             if (Application.isPlaying)
                 Destroy(oldCop);
             else
@@ -726,21 +747,7 @@ public class MazeGenerator : MonoBehaviour
 
     private void PlaceCollectibles(HashSet<Vector2Int> occupiedCells)
     {
-        if (wallPrefab != null)
-        {
-            exitBlocker = Instantiate(wallPrefab, CellToWorld(generatedExitCell), Quaternion.identity, generatedRoot);
-            exitBlocker.name = "Locked Exit";
-            if (scalePrefabsToTileSize)
-            {
-                Vector3 prefabScale = wallPrefab.transform.localScale;
-                exitBlocker.transform.localScale = new Vector3(
-                    prefabScale.x * tileSize, prefabScale.y * tileSize, prefabScale.z);
-            }
-
-            SpriteRenderer renderer = exitBlocker.GetComponent<SpriteRenderer>();
-            if (renderer != null)
-                renderer.color = Color.red;
-        }
+        CreateExitBlocker();
 
         if (collectiblePrefab == null)
         {
@@ -764,6 +771,49 @@ public class MazeGenerator : MonoBehaviour
             GameObject collectible = Instantiate(collectiblePrefab, CellToWorld(cell), Quaternion.identity, generatedRoot);
             collectibles.Add(cell, collectible);
         }
+        collectiblesPlaced = true;
+    }
+
+    private void CreateExitBlocker()
+    {
+        if (wallPrefab != null)
+        {
+            exitBlocker = Instantiate(wallPrefab, CellToWorld(generatedExitCell), Quaternion.identity, generatedRoot);
+            exitBlocker.name = "Locked Exit";
+            if (scalePrefabsToTileSize)
+            {
+                Vector3 prefabScale = wallPrefab.transform.localScale;
+                exitBlocker.transform.localScale = new Vector3(
+                    prefabScale.x * tileSize, prefabScale.y * tileSize, prefabScale.z);
+            }
+
+            SpriteRenderer renderer = exitBlocker.GetComponent<SpriteRenderer>();
+            if (renderer != null)
+                renderer.color = Color.red;
+        }
+
+    }
+
+    public void RestoreForReplay(Vector2Int[] cells)
+    {
+        foreach (GameObject collectible in collectibles.Values)
+        {
+            collectible.SetActive(false);
+            Destroy(collectible);
+        }
+        collectibles.Clear();
+        foreach (ActiveDecoy decoy in decoys)
+        {
+            decoy.Object.SetActive(false);
+            Destroy(decoy.Object);
+        }
+        decoys.Clear();
+        decoysRemaining = decoyLimit;
+        if (exitBlocker == null)
+            CreateExitBlocker();
+        foreach (Vector2Int cell in cells)
+            collectibles.Add(cell, Instantiate(collectiblePrefab, CellToWorld(cell), Quaternion.identity, generatedRoot));
+        collectibleTotal = cells.Length;
         collectiblesPlaced = true;
     }
 
@@ -824,19 +874,35 @@ public class MazeGenerator : MonoBehaviour
 
     public bool TryGetClosestDecoy(Vector2Int from, out Vector2Int cell)
     {
-        cell = default;
         if (decoys.Count == 0)
+        {
+            cell = default;
             return false;
+        }
+        return TryGetClosestDecoy(from, ActiveDecoyCells(), out cell);
+    }
 
+    private IEnumerable<Vector2Int> ActiveDecoyCells()
+    {
+        foreach (ActiveDecoy decoy in decoys)
+            yield return decoy.Cell;
+    }
+
+    public bool TryGetClosestDecoy(Vector2Int from, IEnumerable<Vector2Int> decoyCells,
+        out Vector2Int cell)
+    {
+        cell = default;
         int[,] distances = GetDistancesFrom(from);
         int closestDistance = int.MaxValue;
-        foreach (ActiveDecoy decoy in decoys)
+        foreach (Vector2Int decoy in decoyCells)
         {
-            int distance = distances[decoy.Cell.x, decoy.Cell.y];
+            if (!IsWalkable(decoy))
+                continue;
+            int distance = distances[decoy.x, decoy.y];
             if (distance >= 0 && distance < closestDistance)
             {
                 closestDistance = distance;
-                cell = decoy.Cell;
+                cell = decoy;
             }
         }
         return closestDistance != int.MaxValue;

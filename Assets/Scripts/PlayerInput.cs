@@ -84,12 +84,17 @@ public class PlayerInput : MonoBehaviour
         if (direction == Vector2Int.zero)
             return;
 
+        TryMove(direction);
+    }
+
+    private bool TryMove(Vector2Int direction)
+    {
         Vector2Int nextCell = currentCell + direction;
 
         // Keep the player out of walls and the locked exit.
         if (!mazeGenerator.IsWalkable(nextCell) ||
             (nextCell == mazeGenerator.ExitCell && !mazeGenerator.IsExitOpen))
-            return;
+            return false;
 
         // Update the grid position.
         currentCell = nextCell;
@@ -99,11 +104,29 @@ public class PlayerInput : MonoBehaviour
         mazeGenerator.CollectAt(currentCell);
         PlayerMoved?.Invoke(currentCell, direction);
         mazeGenerator.AdvanceDecoys();
+        return true;
     }
 
     private void OnPlaceDecoy(InputAction.CallbackContext context)
     {
         if (mazeGenerator != null && mazeGenerator.IsGenerated)
             mazeGenerator.TryPlaceDecoy(currentCell);
+    }
+
+    public void ResetForReplay(MazeGenerator maze, Vector2Int cell)
+    {
+        mazeGenerator = maze;
+        currentCell = cell;
+        transform.position = maze.CellToWorld(cell);
+    }
+
+    public bool ReplayMove(Vector2Int direction)
+    {
+        return TryMove(direction);
+    }
+
+    public bool ReplayDecoy()
+    {
+        return mazeGenerator.TryPlaceDecoy(currentCell);
     }
 }

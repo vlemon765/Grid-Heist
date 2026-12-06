@@ -1,5 +1,6 @@
 using UnityEngine;
 using TMPro;
+using UnityEngine.UI;
 
 public class PlayerGameState : MonoBehaviour
 {
@@ -8,23 +9,57 @@ public class PlayerGameState : MonoBehaviour
     [SerializeField] private GameObject winText;
     [SerializeField] private GameObject loseText;
     [SerializeField] private GameObject endButton;
+    [SerializeField] private Button solutionButton;
+    [SerializeField] private Camera mazeCamera;
     [SerializeField] private TMP_Text collectibleText;
 
     private GameObject player;
     private bool gameEnded;
+    private bool searching;
+    private MazeSolver solver;
+    private int cameraCullingMask;
+
+    private void Awake()
+    {
+        if (mazeCamera == null)
+        {
+            Debug.LogError("PlayerGameState: No maze camera is assigned.", this);
+            return;
+        }
+        cameraCullingMask = mazeCamera.cullingMask;
+        mazeCamera.cullingMask = 0;
+    }
 
     private void Start()
     {
         winText.SetActive(false);
         loseText.SetActive(false);
         endButton.SetActive(false);
+        if (solutionButton == null || mazeCamera == null)
+        {
+            Debug.LogError("PlayerGameState: Assign the solution button and maze camera.", this);
+            if (collectibleText != null)
+                collectibleText.text = "Unable to prepare the game. Check the Unity Console.";
+            endButton.SetActive(true);
+            return;
+        }
+        solutionButton.gameObject.SetActive(false);
+        solutionButton.onClick.AddListener(ShowSolution);
         if (collectibleText == null)
             Debug.LogWarning("PlayerGameState: No collectible progress text is assigned.", this);
+        if (maze == null)
+        {
+            SolverError("No maze is assigned.");
+            return;
+        }
+        searching = true;
+        solver = gameObject.AddComponent<MazeSolver>();
+        solver.Initialize(maze, this);
     }
 
     private void Update()
     {
-        if (gameEnded || maze == null || !maze.IsGenerated)
+        if (gameEnded || searching || maze == null || !maze.IsGenerated)
             return;
 
         if (collectibleText != null)
@@ -78,7 +113,56 @@ public class PlayerGameState : MonoBehaviour
 
             loseText.SetActive(true);
             EndGame();
+            solutionButton.gameObject.SetActive(true);
         }
+    }
+
+    public void SolverStatus(string message)
+    {
+        if (collectibleText != null)
+            collectibleText.text = message;
+        else
+            Debug.Log(message, this);
+    }
+
+    public void SolverError(string message)
+    {
+        Debug.LogError("Maze solver: " + message, this);
+        SolverStatus(message);
+        if (solutionButton != null)
+            solutionButton.gameObject.SetActive(false);
+        endButton.SetActive(true);
+    }
+
+    public void SolverReady()
+    {
+        player = null;
+        searching = false;
+        mazeCamera.cullingMask = cameraCullingMask;
+    }
+
+    public void BeginSolutionReplay()
+    {
+        loseText.SetActive(false);
+        endButton.SetActive(false);
+        solutionButton.gameObject.SetActive(false);
+    }
+
+    public void EndSolutionReplay()
+    {
+        endButton.SetActive(true);
+    }
+
+    private void ShowSolution()
+    {
+        if (gameEnded && solver != null)
+            solver.ShowSolution();
+    }
+
+    private void OnDestroy()
+    {
+        if (solutionButton != null)
+            solutionButton.onClick.RemoveListener(ShowSolution);
     }
 
     private void EndGame()

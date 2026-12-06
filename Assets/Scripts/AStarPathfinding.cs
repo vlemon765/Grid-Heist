@@ -103,6 +103,18 @@ public class AStarPathfinding : MonoBehaviour
     public List<Vector2> FindPath(Vector2Int startCell, Vector2Int targetCell,
         ISet<Vector2Int> blockedCells = null)
     {
+        return FindMazePath(startCell, targetCell, blockedCells, true);
+    }
+
+    public List<Vector2> FindPathWithoutUpdatingGizmos(Vector2Int startCell, Vector2Int targetCell,
+        ISet<Vector2Int> blockedCells = null)
+    {
+        return FindMazePath(startCell, targetCell, blockedCells, false);
+    }
+
+    private List<Vector2> FindMazePath(Vector2Int startCell, Vector2Int targetCell,
+        ISet<Vector2Int> blockedCells, bool updateGizmos)
+    {
         if (maze == null)
         {
             Debug.LogWarning("AStarPathfinding: Configure the maze before finding a path.");
@@ -149,8 +161,10 @@ public class AStarPathfinding : MonoBehaviour
 
             if (current == targetCell)
             {
-                currentPath = RetraceMazePath(cameFrom, startCell, targetCell);
-                return currentPath;
+                List<Vector2> path = RetraceMazePath(cameFrom, startCell, targetCell);
+                if (updateGizmos)
+                    currentPath = path;
+                return path;
             }
 
             openSet.Remove(current);
@@ -177,8 +191,10 @@ public class AStarPathfinding : MonoBehaviour
             }
         }
 
-        currentPath = new List<Vector2>();
-        return currentPath;
+        List<Vector2> emptyPath = new List<Vector2>();
+        if (updateGizmos)
+            currentPath = emptyPath;
+        return emptyPath;
     }
 
     // Estimate the distance without counting walls.
