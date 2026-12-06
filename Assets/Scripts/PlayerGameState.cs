@@ -9,6 +9,7 @@ public class PlayerGameState : MonoBehaviour
     [SerializeField] private GameObject winText;
     [SerializeField] private GameObject loseText;
     [SerializeField] private GameObject endButton;
+    [SerializeField] private GameObject titleButton;
     [SerializeField] private Button solutionButton;
     [SerializeField] private Camera mazeCamera;
     [SerializeField] private TMP_Text collectibleText;
@@ -34,13 +35,13 @@ public class PlayerGameState : MonoBehaviour
     {
         winText.SetActive(false);
         loseText.SetActive(false);
-        endButton.SetActive(false);
+        SetEndButtonsActive(false);
         if (solutionButton == null || mazeCamera == null)
         {
             Debug.LogError("PlayerGameState: Assign the solution button and maze camera.", this);
             if (collectibleText != null)
                 collectibleText.text = "Unable to prepare the game. Check the Unity Console.";
-            endButton.SetActive(true);
+            SetEndButtonsActive(true);
             return;
         }
         solutionButton.gameObject.SetActive(false);
@@ -131,7 +132,7 @@ public class PlayerGameState : MonoBehaviour
         SolverStatus(message);
         if (solutionButton != null)
             solutionButton.gameObject.SetActive(false);
-        endButton.SetActive(true);
+        SetEndButtonsActive(true);
     }
 
     public void SolverReady()
@@ -144,13 +145,13 @@ public class PlayerGameState : MonoBehaviour
     public void BeginSolutionReplay()
     {
         loseText.SetActive(false);
-        endButton.SetActive(false);
+        SetEndButtonsActive(false);
         solutionButton.gameObject.SetActive(false);
     }
 
     public void EndSolutionReplay()
     {
-        endButton.SetActive(true);
+        SetEndButtonsActive(true);
     }
 
     private void ShowSolution()
@@ -182,7 +183,13 @@ public class PlayerGameState : MonoBehaviour
         Rigidbody2D body = player.GetComponent<Rigidbody2D>();
         if (body != null)
             body.simulated = false;
-        endButton.SetActive(true);
+        SetEndButtonsActive(true);
+    }
+
+    private void SetEndButtonsActive(bool active)
+    {
+        endButton.SetActive(active);
+        titleButton.SetActive(active);
     }
 }
 

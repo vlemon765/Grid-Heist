@@ -5,6 +5,7 @@ using UnityEngine.UI;
 public class ShowControls : MonoBehaviour
 {
     [SerializeField] private GameObject text;
+    [SerializeField] private GameObject otherText;
 
     private Button button;
 
@@ -22,14 +23,15 @@ public class ShowControls : MonoBehaviour
 
     private void OnButtonClicked()
     {
-        Debug.Log("Show Controls clicked");
-
         if (text == null)
         {
-            Debug.LogError("Controls Text is not assigned!");
+            Debug.LogError("Menu text is not assigned!", this);
             return;
         }
 
-        text.SetActive(true);
+        bool show = !text.activeSelf;
+        if (otherText != null)
+            otherText.SetActive(false);
+        text.SetActive(show);
     }
 }

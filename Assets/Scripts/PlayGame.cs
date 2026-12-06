@@ -12,7 +12,8 @@ public class PlayGame : MonoBehaviour
         Easy,
         Medium,
         Hard,
-        OpenDifficulty
+        OpenDifficulty,
+        ReturnToTitle
     }
 
     [SerializeField] private PlayMode playMode;
@@ -50,6 +51,11 @@ public class PlayGame : MonoBehaviour
         {
             case PlayMode.PlayAgain:
                 showDifficultyOnMenu = true;
+                SceneManager.LoadScene("Menu");
+                return;
+            case PlayMode.ReturnToTitle:
+                showDifficultyOnMenu = false;
+                SelectedCopCount = null;
                 SceneManager.LoadScene("Menu");
                 return;
             case PlayMode.Easy:
