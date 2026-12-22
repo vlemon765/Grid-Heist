@@ -106,14 +106,12 @@ public class AStarPathfinding : MonoBehaviour
         return FindMazePath(startCell, targetCell, blockedCells, true);
     }
 
-    public List<Vector2> FindPathWithoutUpdatingGizmos(Vector2Int startCell, Vector2Int targetCell,
-        ISet<Vector2Int> blockedCells = null)
+    public List<Vector2> FindPathWithoutUpdatingGizmos(Vector2Int startCell, Vector2Int targetCell, ISet<Vector2Int> blockedCells = null)
     {
         return FindMazePath(startCell, targetCell, blockedCells, false);
     }
 
-    private List<Vector2> FindMazePath(Vector2Int startCell, Vector2Int targetCell,
-        ISet<Vector2Int> blockedCells, bool updateGizmos)
+    private List<Vector2> FindMazePath(Vector2Int startCell, Vector2Int targetCell, ISet<Vector2Int> blockedCells, bool updateGizmos)
     {
         if (maze == null)
         {
@@ -363,17 +361,6 @@ public class AStarPathfinding : MonoBehaviour
             }
         }
         return neighbors;
-    }
-
-    int GetDistance(Node a, Node b)
-    {
-        int dstX = Mathf.Abs(a.gridX - b.gridX);
-        int dstY = Mathf.Abs(a.gridY - b.gridY);
-
-        // Octile distance heuristic (for 8-directional movement)
-        if (dstX > dstY)
-            return 14 * dstY + 10 * (dstX - dstY);
-        return 14 * dstX + 10 * (dstY - dstX);
     }
 
     public List<Vector2> GetCurrentPath() => currentPath;
