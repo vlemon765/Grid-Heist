@@ -25,7 +25,7 @@ Press **Space** to place a decoy on the player's current tile when decoys are av
 ## Requirements
 
 - Unity **6000.3.10f1** or a compatible Unity 6 editor
-- Windows, macOS, or Linux support through Unity; a Windows build is included in `Build/Windows/`
+- Windows, macOS, or Linux support through Unity; a Windows build is included in the [Github Releases](https://github.com/vlemon765/Grid-Heist/releases/latest).
 
 ## Running the Project
 
